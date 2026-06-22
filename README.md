@@ -1,6 +1,6 @@
-# Dify Excel Tool Server
+# Dify Data Tool Server
 
-這是一個基於 **FastAPI** 的 Python Tool Server，目標是讓 Dify 離線版 / 實驗室環境可以透過 HTTP Tool 操作 Excel。
+這是一個基於 **FastAPI** 的 Python Tool Server，目標是讓 Dify 離線版 / 實驗室環境可以透過 HTTP Tool 操作 Excel 與 CSV。
 
 它適合用在：
 
@@ -9,6 +9,7 @@
 - 將外部開源 Python 能力包成內網 Tool
 - 企業內部 AI 助手產生固定格式 `.xlsx` 檔案
 - Excel CRUD API Prototype
+- CSV 檔案與 row CRUD
 
 > 補充：Apple Numbers 可以直接開啟 `.xlsx`，所以建議先生成 Excel，再交給 Numbers 開啟。
 
@@ -42,6 +43,14 @@
 - 讀取 range
 - 寫入 range
 
+### CSV CRUD
+
+- 建立、列出、上傳、下載、刪除 CSV
+- 分頁讀取 rows
+- 新增、更新、刪除 row
+- UTF-8 BOM 輸出，支援繁中並相容 Excel / Numbers
+- 原子寫入，降低更新期間檔案損壞風險
+
 ---
 
 ## 專案架構
@@ -50,18 +59,23 @@
 .
 ├── app
 │   ├── api
+│   │   ├── csv.py
 │   │   └── excel.py
 │   ├── core
 │   │   └── config.py
 │   ├── schemas
+│   │   ├── csv.py
 │   │   └── excel.py
 │   ├── services
+│   │   ├── csv_service.py
 │   │   └── excel_service.py
 │   └── main.py
 ├── examples
+│   ├── create_csv.json
 │   ├── create_workbook.json
 │   └── dify_http_node_examples.md
 ├── tests
+│   ├── test_csv_api.py
 │   └── test_excel_api.py
 ├── Dockerfile
 ├── docker-compose.yml
@@ -177,6 +191,46 @@ curl "http://localhost:8000/api/v1/excel/workbooks/{workbook_id}/sheets/Alarms/r
 curl -L -o alarm_report.xlsx http://localhost:8000/api/v1/excel/workbooks/{workbook_id}/download
 ```
 
+### 7. 建立 CSV
+
+```bash
+curl -X POST http://localhost:8000/api/v1/csv/files \
+  -H "Content-Type: application/json" \
+  -d @examples/create_csv.json
+```
+
+回傳的 `file_id` 用於後續所有 row 操作：
+
+```json
+{
+  "file_id": "...",
+  "filename": "alarm_report.csv",
+  "download_url": "/api/v1/csv/files/.../download"
+}
+```
+
+### 8. 讀取與新增 CSV row
+
+`row_index` 從 1 開始；若建立檔案時有 `headers`，header 就是第 1 列。
+
+```bash
+curl "http://localhost:8000/api/v1/csv/files/{file_id}/rows?start_row=1&limit=50"
+
+curl -X POST http://localhost:8000/api/v1/csv/files/{file_id}/rows \
+  -H "Content-Type: application/json" \
+  -d '{"values":["2026-05-03","CDA-02","Low",1]}'
+```
+
+### 9. 更新與刪除 CSV row
+
+```bash
+curl -X PUT http://localhost:8000/api/v1/csv/files/{file_id}/rows/2 \
+  -H "Content-Type: application/json" \
+  -d '{"values":["2026-05-01","CDA-01","Resolved",0]}'
+
+curl -X DELETE http://localhost:8000/api/v1/csv/files/{file_id}/rows/2
+```
+
 ---
 
 ## Dify 離線版怎麼接
@@ -215,6 +269,8 @@ http://你的-tool-server:8000/openapi.json
 - 新增 row
 - 修改 cell
 - 下載檔案
+- 建立或上傳 CSV
+- 讀取、新增、更新、刪除 CSV row
 
 ---
 
@@ -223,11 +279,11 @@ http://你的-tool-server:8000/openapi.json
 ```text
 [Dify]
   ↓ HTTP Tool / Agent Tool
-[FastAPI Excel Tool Server]
+[FastAPI Data Tool Server]
   ↓
-[openpyxl]
+[openpyxl / Python csv]
   ↓
-[storage/*.xlsx]
+[storage/*.xlsx, storage/*.csv]
 ```
 
 如果 Dify 和 Tool Server 都是 Docker，建議放在同一個 docker network。
@@ -238,10 +294,10 @@ http://你的-tool-server:8000/openapi.json
 
 目前這個專案是 Prototype，已經有基本防護：
 
-- workbook_id 格式限制
+- workbook_id / file_id 格式限制
 - 檔名 sanitize
 - 上傳大小限制
-- 只支援 `.xlsx`
+- 上傳只支援 `.xlsx` 或 UTF-8 `.csv`
 - 防止直接用路徑讀寫任意檔案
 
 正式企業環境建議再加：
@@ -272,7 +328,7 @@ pytest -q
 - 圖表生成
 - 樞紐分析表類似功能
 - pandas 統計分析
-- CSV 匯入/匯出
+- CSV 欄位篩選與批次更新
 - PDF 報表輸出
 - PowerPoint 報表輸出
 - API Key 驗證

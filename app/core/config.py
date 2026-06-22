@@ -4,7 +4,7 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    app_name: str = "Dify Excel Tool Server"
+    app_name: str = "Dify Data Tool Server"
     api_prefix: str = "/api/v1"
     storage_dir: Path = Path("storage")
     max_upload_mb: int = 20
