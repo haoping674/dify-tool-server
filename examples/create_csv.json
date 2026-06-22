@@ -1,0 +1,8 @@
+{
+  "filename": "alarm_report.csv",
+  "headers": ["Date", "Equipment", "Severity", "Count"],
+  "rows": [
+    ["2026-05-01", "CDA-01", "High", 3],
+    ["2026-05-02", "Chiller-01", "Medium", 5]
+  ]
+}
